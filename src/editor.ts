@@ -1,4 +1,4 @@
-import { Compartment, EditorState, type StateEffect } from "@codemirror/state";
+import { Compartment, EditorState } from "@codemirror/state";
 import { Decoration, EditorView } from "@codemirror/view";
 import { getChunks } from "@codemirror/merge";
 import { basicSetup } from "codemirror";
@@ -134,23 +134,32 @@ export function createEditor(parent: HTMLElement, opts: MountOptions = {}): Edit
   });
 
   const clearHighlights = setHighlightsEffect.of(Decoration.none);
-  const scrollEffect = (line: number): StateEffect<unknown> | null => {
-    const [n] = resolveLines(view.state, [line]);
-    if (n == null) return null;
-    return EditorView.scrollIntoView(view.state.doc.line(n).from, { y: "center" });
+  // Only one element moves: the nearest one that scrolls (the editor's own
+  // scroller, or the host's container when the editor grows to its content).
+  // CodeMirror's scrollIntoView effect also centres the line in every
+  // overflowing ancestor, overflow: hidden included, and in the window, so a
+  // line near the end of the document scrolled the host page.
+  const scroller = (): HTMLElement | null => {
+    if (view.scrollDOM.scrollHeight > view.scrollDOM.clientHeight) return view.scrollDOM;
+    for (let el = view.dom.parentElement; el; el = el.parentElement) {
+      if (/^(auto|scroll)$/.test(getComputedStyle(el).overflowY)) return el;
+    }
+    return null;
   };
   const scrollToLine = (line: number) => {
-    const effect = scrollEffect(line);
-    if (effect) view.dispatch({ effects: effect });
+    const [n] = resolveLines(view.state, [line]);
+    if (n == null) return;
+    const el = scroller();
+    if (!el) return;
+    const block = view.lineBlockAt(view.state.doc.line(n).from);
+    const middle = view.documentTop + block.top + block.height / 2;
+    const box = el.getBoundingClientRect();
+    el.scrollTop += middle - (box.top + el.clientHeight / 2);
   };
   const highlightLines = (lines: ReadonlyArray<LineSpec>, hlOpts?: { scroll?: boolean }) => {
     const resolved = resolveLines(view.state, lines ?? []);
-    const effects: StateEffect<unknown>[] = [
-      setHighlightsEffect.of(buildHighlights(view.state, resolved)),
-    ];
-    const scroll = hlOpts?.scroll && resolved.length ? scrollEffect(resolved[0]) : null;
-    if (scroll) effects.push(scroll);
-    view.dispatch({ effects });
+    view.dispatch({ effects: setHighlightsEffect.of(buildHighlights(view.state, resolved)) });
+    if (hlOpts?.scroll && resolved.length) scrollToLine(resolved[0]);
   };
   if (opts.highlightLines?.length) highlightLines(opts.highlightLines);
 

@@ -109,7 +109,8 @@ export interface EditorInstance {
   highlightLines(lines: ReadonlyArray<LineSpec>, opts?: { scroll?: boolean }): void;
   /**
    * Scroll a 1-based line to the middle of the view, leaving highlights and the
-   * selection as they are. An out-of-range line is ignored.
+   * selection as they are. Only the editor scrolls, never the page or other
+   * containers around it. An out-of-range line is ignored.
    */
   scrollToLine(line: number): void;
   /** Remove all line highlights. */

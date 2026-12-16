@@ -75,34 +75,69 @@ describe("highlightLines", () => {
   });
 });
 
+function scrollable(el: HTMLElement, overflowY = "auto") {
+  const writes: number[] = [];
+  el.style.overflowY = overflowY;
+  Object.defineProperty(el, "scrollHeight", { configurable: true, get: () => 1000 });
+  Object.defineProperty(el, "clientHeight", { configurable: true, get: () => 100 });
+  Object.defineProperty(el, "scrollTop", {
+    configurable: true,
+    get: () => writes[writes.length - 1] ?? 0,
+    set: (v: number) => writes.push(v),
+  });
+  return writes;
+}
+
+const cmScroller = (parent: HTMLElement) =>
+  parent.querySelector(".cm-scroller") as HTMLElement;
+
 describe("scrollToLine", () => {
-  it("scrolls the line into the middle of the view, leaving highlights alone", () => {
-    const { inst } = mountInto(DOC);
+  it("scrolls the editor's scroller, leaving highlights alone", () => {
+    const { inst, parent } = mountInto(DOC);
     inst.highlightLines([1, 4]);
+    const writes = scrollable(cmScroller(parent));
     const spy = vi.spyOn(EditorView, "scrollIntoView");
+    inst.scrollToLine(2);
+    const atTwo = writes[0];
+    writes.length = 0;
     inst.scrollToLine(4);
-    expect(spy).toHaveBeenCalledWith(DOC.indexOf("d <- 4"), { y: "center" });
+    expect(spy).not.toHaveBeenCalled();
+    expect(writes[0]).toBeGreaterThan(atTwo);
     expect(inst.getHighlightedLines()).toEqual([1, 4]);
     spy.mockRestore();
   });
 
+  it("scrolls the host's container when the editor grows to its content, never a hidden one", () => {
+    const { inst, parent } = mountInto(DOC);
+    const host = scrollable(parent);
+    const clipped = scrollable(document.body, "hidden");
+    inst.scrollToLine(4);
+    expect(host).toHaveLength(1);
+    expect(clipped).toEqual([]);
+    document.body.style.removeProperty("overflow-y");
+    for (const key of ["scrollHeight", "clientHeight", "scrollTop"]) {
+      delete (document.body as unknown as Record<string, unknown>)[key];
+    }
+  });
+
   it("ignores an out-of-range line", () => {
-    const { inst } = mountInto(DOC);
-    const spy = vi.spyOn(EditorView, "scrollIntoView");
+    const { inst, parent } = mountInto(DOC);
+    const writes = scrollable(cmScroller(parent));
     inst.scrollToLine(0);
     inst.scrollToLine(99);
-    expect(spy).not.toHaveBeenCalled();
-    spy.mockRestore();
+    expect(writes).toEqual([]);
   });
 
   it("is what highlightLines uses to scroll to the first highlighted line", () => {
-    const { inst } = mountInto(DOC);
-    const spy = vi.spyOn(EditorView, "scrollIntoView");
+    const { inst, parent } = mountInto(DOC);
+    const writes = scrollable(cmScroller(parent));
     inst.highlightLines([5, 3], { scroll: true });
-    expect(spy).toHaveBeenCalledWith(DOC.indexOf("c <- 3"), { y: "center" });
-    spy.mockClear();
+    const viaHighlight = writes[0];
+    writes.length = 0;
+    inst.scrollToLine(3);
+    expect(writes[0]).toBe(viaHighlight);
+    writes.length = 0;
     inst.highlightLines([2]);
-    expect(spy).not.toHaveBeenCalled();
-    spy.mockRestore();
+    expect(writes).toEqual([]);
   });
 });
