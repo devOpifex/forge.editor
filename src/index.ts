@@ -4,6 +4,7 @@ import type { EditorInstance, MountOptions } from "./types";
 export type { Catalog, CompletionItem, EditorInstance, LSPOptions, MountOptions, Theme } from "./types";
 export type { SelectDecorationSpec, SelectOption, SelectOptionsResult } from "./decorations";
 export type { MergeResolveEvent } from "./merge";
+export type { LineRange, LineSpec } from "./highlight";
 export { defaultCatalog, mergeCatalogs } from "./catalog";
 
 /**

@@ -11,6 +11,7 @@ forge_editor(
   catalog = NULL,
   lsp = FALSE,
   decorations = NULL,
+  highlight_lines = NULL,
   onMerge = NULL,
   width = NULL,
   height = NULL,
@@ -36,6 +37,9 @@ options forwarded to the JS client (`rootUri`, `documentUri`,
 entry is most easily built with [forge_decoration()]; see that function
 for the expected shape. The same specs can also be applied from JS at
 runtime via the widget instance's `setDecorations` method.}
+
+\item{highlight_lines}{Optional integer vector of 1-based line numbers to
+highlight on mount, e.g. `c(2, 5:7)`. Out-of-range lines are ignored.}
 
 \item{onMerge}{Optional [htmlwidgets::JS()] callback invoked when a merge view
 (opened via `updateForgeEditor(merge = TRUE)`) is fully resolved. The

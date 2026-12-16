@@ -21,6 +21,8 @@
 #'   entry is most easily built with [forge_decoration()]; see that function
 #'   for the expected shape. The same specs can also be applied from JS at
 #'   runtime via the widget instance's `setDecorations` method.
+#' @param highlight_lines Optional integer vector of 1-based line numbers to
+#'   highlight on mount, e.g. `c(2, 5:7)`. Out-of-range lines are ignored.
 #' @param onMerge Optional [htmlwidgets::JS()] callback invoked when a merge view
 #'   (opened via `updateForgeEditor(merge = TRUE)`) is fully resolved. The
 #'   callback has signature `function(e, elementId)` where `e` is
@@ -43,6 +45,7 @@ forge_editor <- function(
   catalog = NULL,
   lsp = FALSE,
   decorations = NULL,
+  highlight_lines = NULL,
   onMerge = NULL,
   width = NULL,
   height = NULL,
@@ -57,6 +60,9 @@ forge_editor <- function(
   )
   if (!is.null(catalog)) {
     x$catalog <- catalog
+  }
+  if (!is.null(highlight_lines)) {
+    x$highlightLines <- normalize_lines(highlight_lines)
   }
   if (!is.null(onMerge)) {
     # Expected to be an htmlwidgets::JS() callback: function(e, elementId).
@@ -159,6 +165,16 @@ renderForgeEditor <- function(expr, env = parent.frame(), quoted = FALSE) {
 #' @param theme Optional `"light"` or `"dark"`. When not `NULL`, swaps the
 #'   editor's colour theme in place, preserving the document, selection, undo
 #'   history and any live LSP connection.
+#' @param highlight_lines Optional integer vector of 1-based line numbers to
+#'   highlight, e.g. `c(2, 5:7)`. Replaces any current highlights; pass
+#'   `integer(0)` to clear them. Highlights follow their text as the user edits,
+#'   and are cleared whenever `code` replaces the document (send both in one
+#'   call to highlight lines of the new code).
+#' @param scroll If `TRUE` (default), scroll the first highlighted line into
+#'   view. Only used with `highlight_lines`.
+#' @param scroll_to Optional 1-based line number to scroll to the middle of the
+#'   view, leaving highlights as they are. Applied after `highlight_lines`, so
+#'   it wins over `scroll`. An out-of-range line is ignored.
 #' @param session The Shiny session; defaults to the current reactive domain.
 #'
 #' @details When a merge is fully resolved (every chunk accepted or rejected, or
@@ -176,6 +192,9 @@ updateForgeEditor <- function(
   action = NULL,
   read_only = NULL,
   theme = NULL,
+  highlight_lines = NULL,
+  scroll = TRUE,
+  scroll_to = NULL,
   session = shiny::getDefaultReactiveDomain()
 ) {
   if (is.null(session)) {
@@ -201,8 +220,26 @@ updateForgeEditor <- function(
   if (!is.null(theme)) {
     message$theme <- match.arg(theme, c("light", "dark"))
   }
+  if (!is.null(highlight_lines)) {
+    message$highlightLines <- normalize_lines(highlight_lines)
+    message$scroll <- isTRUE(scroll)
+  }
+  if (!is.null(scroll_to)) {
+    if (!is.numeric(scroll_to) || length(scroll_to) != 1L || is.na(scroll_to)) {
+      stop("`scroll_to` must be a single line number.", call. = FALSE)
+    }
+    message$scrollTo <- as.integer(scroll_to)
+  }
   session$sendCustomMessage("forgeEditor:update", message)
   invisible()
+}
+
+normalize_lines <- function(lines) {
+  if (!is.numeric(lines) || anyNA(lines)) {
+    stop("`highlight_lines` must be a numeric vector of line numbers.", call. = FALSE)
+  }
+  # I() keeps a length-1 vector as a JSON array rather than a scalar.
+  I(sort(unique(as.integer(lines))))
 }
 
 resolve_lsp_options <- function(lsp) {

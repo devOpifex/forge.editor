@@ -44,6 +44,12 @@ HTMLWidgets.widget({
       return out;
     }
 
+    // R sends line numbers as an array; tolerate a bare scalar just in case.
+    function toLines(v) {
+      if (v == null) return null;
+      return Array.isArray(v) ? v : [v];
+    }
+
     return {
       renderValue: function(x) {
         if (!window.ForgeEditor || typeof window.ForgeEditor.mount !== "function") {
@@ -61,6 +67,7 @@ HTMLWidgets.widget({
           // full remount.
           instance.setDecorations(toNativeDecorations(x.decorations));
           if (typeof x.theme === "string") instance.setTheme(x.theme);
+          instance.highlightLines(toLines(x.highlightLines) || []);
           return;
         }
 
@@ -70,6 +77,7 @@ HTMLWidgets.widget({
           readOnly: !!x.readOnly
         };
         if (x.catalog) opts.catalog = x.catalog;
+        if (x.highlightLines != null) opts.highlightLines = toLines(x.highlightLines);
 
         var nativeDecos = toNativeDecorations(x.decorations);
         if (nativeDecos.length) opts.decorations = nativeDecos;
@@ -137,6 +145,11 @@ HTMLWidgets.widget({
         if (typeof msg.readOnly === "boolean") instance.setReadOnly(msg.readOnly);
         // Swap the colour theme at runtime.
         if (typeof msg.theme === "string") instance.setTheme(msg.theme);
+        // Highlight lines (after any `code` above, since setValue clears them).
+        var lines = toLines(msg.highlightLines);
+        if (lines) instance.highlightLines(lines, { scroll: !!msg.scroll });
+        // Scroll a line into view without touching the highlights.
+        if (typeof msg.scrollTo === "number") instance.scrollToLine(msg.scrollTo);
       },
 
       // Public helper for downstream JS to swap decoration specs at runtime

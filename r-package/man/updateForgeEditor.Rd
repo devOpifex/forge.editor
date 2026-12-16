@@ -11,6 +11,9 @@ updateForgeEditor(
   action = NULL,
   read_only = NULL,
   theme = NULL,
+  highlight_lines = NULL,
+  scroll = TRUE,
+  scroll_to = NULL,
   session = shiny::getDefaultReactiveDomain()
 )
 }
@@ -32,6 +35,19 @@ read-only state without re-rendering.}
 \item{theme}{Optional `"light"` or `"dark"`. When not `NULL`, swaps the
 editor's colour theme in place, preserving the document, selection, undo
 history and any live LSP connection.}
+
+\item{highlight_lines}{Optional integer vector of 1-based line numbers to
+highlight, e.g. `c(2, 5:7)`. Replaces any current highlights; pass
+`integer(0)` to clear them. Highlights follow their text as the user edits,
+and are cleared whenever `code` replaces the document (send both in one
+call to highlight lines of the new code).}
+
+\item{scroll}{If `TRUE` (default), scroll the first highlighted line into
+view. Only used with `highlight_lines`.}
+
+\item{scroll_to}{Optional 1-based line number to scroll to the middle of the
+view, leaving highlights as they are. Applied after `highlight_lines`, so
+it wins over `scroll`. An out-of-range line is ignored.}
 
 \item{session}{The Shiny session; defaults to the current reactive domain.}
 }

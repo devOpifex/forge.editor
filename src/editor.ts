@@ -1,5 +1,5 @@
-import { Compartment, EditorState } from "@codemirror/state";
-import { EditorView } from "@codemirror/view";
+import { Compartment, EditorState, type StateEffect } from "@codemirror/state";
+import { Decoration, EditorView } from "@codemirror/view";
 import { getChunks } from "@codemirror/merge";
 import { basicSetup } from "codemirror";
 import { oneDark } from "@codemirror/theme-one-dark";
@@ -8,6 +8,15 @@ import { rHoverTooltip } from "./hover";
 import { defaultCatalog } from "./catalog";
 import { lspExtensions } from "./lsp/extension";
 import { selectDecorations, type SelectDecorationSpec } from "./decorations";
+import {
+  buildHighlights,
+  highlightField,
+  highlightTheme,
+  highlightedLines,
+  resolveLines,
+  setHighlightsEffect,
+  type LineSpec,
+} from "./highlight";
 import { buildUnifiedMerge, type MergeResolveEvent } from "./merge";
 import type { Catalog, EditorInstance, MountOptions, SelectionInfo, Theme } from "./types";
 
@@ -68,6 +77,8 @@ export function createEditor(parent: HTMLElement, opts: MountOptions = {}): Edit
     rLanguage(catalog),
     rHoverTooltip(catalog),
     forgeTheme,
+    highlightField,
+    highlightTheme,
     EditorView.updateListener.of((update) => {
       if (merging) {
         for (const tr of update.transactions) {
@@ -122,6 +133,27 @@ export function createEditor(parent: HTMLElement, opts: MountOptions = {}): Edit
     state: EditorState.create({ doc: opts.value ?? "", extensions }),
   });
 
+  const clearHighlights = setHighlightsEffect.of(Decoration.none);
+  const scrollEffect = (line: number): StateEffect<unknown> | null => {
+    const [n] = resolveLines(view.state, [line]);
+    if (n == null) return null;
+    return EditorView.scrollIntoView(view.state.doc.line(n).from, { y: "center" });
+  };
+  const scrollToLine = (line: number) => {
+    const effect = scrollEffect(line);
+    if (effect) view.dispatch({ effects: effect });
+  };
+  const highlightLines = (lines: ReadonlyArray<LineSpec>, hlOpts?: { scroll?: boolean }) => {
+    const resolved = resolveLines(view.state, lines ?? []);
+    const effects: StateEffect<unknown>[] = [
+      setHighlightsEffect.of(buildHighlights(view.state, resolved)),
+    ];
+    const scroll = hlOpts?.scroll && resolved.length ? scrollEffect(resolved[0]) : null;
+    if (scroll) effects.push(scroll);
+    view.dispatch({ effects });
+  };
+  if (opts.highlightLines?.length) highlightLines(opts.highlightLines);
+
   return {
     getValue: () => view.state.doc.toString(),
     getSelection: (): SelectionInfo => {
@@ -145,13 +177,15 @@ export function createEditor(parent: HTMLElement, opts: MountOptions = {}): Edit
         rejected = 0;
         view.dispatch({
           changes: { from: 0, to: view.state.doc.length, insert: code },
-          effects: mergeCompartment.reconfigure(buildUnifiedMerge(current)),
+          effects: [mergeCompartment.reconfigure(buildUnifiedMerge(current)), clearHighlights],
         });
         return;
       }
       view.dispatch({
         changes: { from: 0, to: view.state.doc.length, insert: code },
-        effects: merging ? mergeCompartment.reconfigure([]) : [],
+        // A whole-document replace would collapse every highlight onto one
+        // line, so drop them; the host re-applies if it wants them back.
+        effects: merging ? [mergeCompartment.reconfigure([]), clearHighlights] : clearHighlights,
       });
       merging = false;
       mergeOriginal = null;
@@ -189,6 +223,10 @@ export function createEditor(parent: HTMLElement, opts: MountOptions = {}): Edit
         ),
       });
     },
+    highlightLines,
+    scrollToLine,
+    clearHighlights: () => view.dispatch({ effects: clearHighlights }),
+    getHighlightedLines: () => highlightedLines(view.state),
     isReadOnly: () => view.state.readOnly,
     setReadOnly: (readOnly: boolean) => {
       view.dispatch({

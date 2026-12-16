@@ -1,5 +1,6 @@
 import type { MergeResolveEvent } from "./merge";
 import type { SelectDecorationSpec } from "./decorations";
+import type { LineSpec } from "./highlight";
 
 /** A single autocomplete / hover entry exported by an R package. */
 export interface CompletionItem {
@@ -69,6 +70,8 @@ export interface MountOptions {
   lsp?: LSPOptions;
   /** Inline `<select>` widget decorations driven by regex patterns. */
   decorations?: SelectDecorationSpec[];
+  /** Lines to highlight on mount; see {@link EditorInstance.highlightLines}. */
+  highlightLines?: LineSpec[];
 }
 
 /** Handle returned by {@link mount} for driving the editor from the host. */
@@ -96,6 +99,23 @@ export interface EditorInstance {
   rejectAllChanges(): void;
   /** Replace the active inline `<select>` decoration specs. Pass `[]` to clear. */
   setDecorations(specs: ReadonlyArray<SelectDecorationSpec>): void;
+  /**
+   * Highlight whole lines, replacing any current highlights. Each entry is a
+   * 1-based line number or an inclusive `{ from, to }` range; out-of-range lines
+   * are ignored and `[]` clears. Highlights follow their text as the document
+   * is edited, and are cleared by {@link setValue}. With `{ scroll: true }`, the
+   * first highlighted line is scrolled into view, as {@link scrollToLine} does.
+   */
+  highlightLines(lines: ReadonlyArray<LineSpec>, opts?: { scroll?: boolean }): void;
+  /**
+   * Scroll a 1-based line to the middle of the view, leaving highlights and the
+   * selection as they are. An out-of-range line is ignored.
+   */
+  scrollToLine(line: number): void;
+  /** Remove all line highlights. */
+  clearHighlights(): void;
+  /** Currently highlighted line numbers (1-based, ascending). */
+  getHighlightedLines(): number[];
   /** True while the editor is read-only. */
   isReadOnly(): boolean;
   /** Toggle read-only mode at runtime. */

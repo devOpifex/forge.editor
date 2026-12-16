@@ -1,7 +1,7 @@
 Package: forge.editor
 Type: Package
 Title: In-Browser R Code Editor (CodeMirror 6) for Shiny
-Version: 0.2.0
+Version: 0.3.0
 Authors@R: person("John", "Coene", email = "jcoenep@gmail.com", role = c("aut", "cre"))
 Description: An htmlwidget that embeds the forge.editor JavaScript library
     (a CodeMirror 6-based R code editor) in R, RStudio Viewer, and Shiny
@@ -17,4 +17,4 @@ Imports:
     processx
 Suggests:
     languageserver
-Config/roxygen2/version: 8.0.0
+Config/roxygen2/version: 8.1.1
